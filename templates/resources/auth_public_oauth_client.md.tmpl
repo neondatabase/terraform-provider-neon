@@ -1,0 +1,27 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{.ProviderName}}"
+description: |-
+  {{ .Description }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description }}
+
+## Example Usage
+
+Enable the OAuth provider plugin on the branch and register the protected resource identifiers there first.
+Changing `redirect_uris` or `resources` replaces the corresponding list on the client.
+Terraform reports the client's disabled status but cannot change it.
+
+{{ tffile "examples/resources/neon_auth_public_oauth_client/resource.tf" }}
+
+{{ .SchemaMarkdown }}
+
+## Import
+
+Import an existing public client with its project, branch, and client IDs:
+
+```shell
+terraform import {{.Name}}.browser 'PROJECT_ID/BRANCH_ID/CLIENT_ID'
+```

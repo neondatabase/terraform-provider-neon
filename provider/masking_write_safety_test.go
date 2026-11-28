@@ -45,7 +45,7 @@ func TestMaskingWriteSafety(t *testing.T) {
 			if tc.cancel {
 				cancel()
 			}
-			ds := (&branchMaskingRules{client: sdk}).apply(ctx, &m)
+			ds := (&branchMaskingRules{client: sdk}).apply(ctx, &m, false)
 			require.True(t, ds.HasError())
 			require.Equal(t, tc.writes, calls)
 		})

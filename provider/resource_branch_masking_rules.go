@@ -2,18 +2,20 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"net/http"
 	"regexp"
 	"strings"
 	"sync"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	neon "github.com/kislerdm/neon-sdk-go"
 )
@@ -134,7 +136,7 @@ func (r *branchMaskingRules) get(ctx context.Context, m maskingModel) (neon.Mask
 	}
 	return result, err
 }
-func (r *branchMaskingRules) apply(ctx context.Context, m *maskingModel) diag.Diagnostics {
+func (r *branchMaskingRules) apply(ctx context.Context, m *maskingModel, creating bool) diag.Diagnostics {
 	if err := m.validateScope(); err != nil {
 		return newDiagnostics(err)
 	}
@@ -154,14 +156,47 @@ func (r *branchMaskingRules) apply(ctx context.Context, m *maskingModel) diag.Di
 	if err := ctx.Err(); err != nil {
 		return newDiagnostics(err)
 	}
-	result, err := r.client.UpdateMaskingRules(m.ProjectID.ValueString(), m.BranchID.ValueString(), neon.MaskingRulesUpdateRequest{MaskingRules: rows})
+	var result neon.MaskingRulesResponse
+	attempted := false
+	ambiguous := false
+	err := creation.Do(ctx, func(ctx context.Context) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if creating && attempted {
+			current, err := r.get(ctx, *m)
+			if err != nil {
+				return fmt.Errorf("recheck branch ownership: %w", err)
+			}
+			if len(current.MaskingRules) > 0 {
+				return fmt.Errorf("branch already has masking rules: import %s before managing them", m.id())
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		attempted = true
+		var err error
+		result, err = r.client.UpdateMaskingRules(m.ProjectID.ValueString(), m.BranchID.ValueString(), neon.MaskingRulesUpdateRequest{MaskingRules: rows})
+		if err != nil {
+			var apiErr neon.Error
+			ambiguous = !errors.As(err, &apiErr) || apiErr.HTTPCode >= http.StatusInternalServerError
+		}
+		return err
+	}, nil)
 	if err == nil {
 		err = validateMaskingResponse(result.MaskingRules)
+		ambiguous = err != nil
 	}
 	ds := newDiagnostics(err)
-	if ds.HasError() {
-		ds.AddWarning("Check branch rules before retrying", fmt.Sprintf("Neon may have applied the change. Inspect the branch and import %s if it is not yet in state.", m.id()))
-	} else {
+	if ambiguous {
+		hint := "Inspect the branch before retrying."
+		if creating {
+			hint = fmt.Sprintf("Inspect the branch and import %s if the rules were applied.", m.id())
+		}
+		ds.AddWarning("Neon may have applied the change", hint)
+	}
+	if !ds.HasError() {
 		m.load(result.MaskingRules)
 	}
 	return ds
@@ -187,8 +222,12 @@ func (r *branchMaskingRules) Create(ctx context.Context, req resource.CreateRequ
 		resp.Diagnostics.AddError("Branch already has masking rules", fmt.Sprintf("Import %s before managing its existing masking rules.", m.id()))
 		return
 	}
+	if m.Rules == nil {
+		resp.Diagnostics.AddError("Missing rules", "Set rules explicitly; use an empty set to manage no rules.")
+		return
+	}
 	if len(m.Rules) > 0 {
-		resp.Diagnostics.Append(r.apply(ctx, &m)...)
+		resp.Diagnostics.Append(r.apply(ctx, &m, true)...)
 	} else {
 		m.load(current.MaskingRules)
 	}
@@ -225,7 +264,7 @@ func (r *branchMaskingRules) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 	defer unlock()
-	resp.Diagnostics.Append(r.apply(ctx, &m)...)
+	resp.Diagnostics.Append(r.apply(ctx, &m, false)...)
 	if !resp.Diagnostics.HasError() {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 	}

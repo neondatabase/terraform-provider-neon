@@ -134,6 +134,7 @@ func (p *Provider) DataSources(_ context.Context) []func() datasource.DataSource
 		NewActiveRegionsDataSource,
 		NewBranchRolesDataSource,
 		NewBranchEndpointsDataSource,
+		NewOrganizationDataSource,
 		NewProjectDataSource,
 		NewBranchesDataSource,
 	}

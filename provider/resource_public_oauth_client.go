@@ -46,7 +46,7 @@ func (*publicOAuthClient) Schema(_ context.Context, _ resource.SchemaRequest, r 
 		"name":          schema.StringAttribute{Required: true, Description: "The client display name."},
 		"resources":     schema.ListAttribute{Required: true, ElementType: types.StringType, Description: "Protected resource identifiers configured on the OAuth provider plugin."},
 		"redirect_uris": schema.ListAttribute{Required: true, ElementType: types.StringType, Description: "Allowed redirect URIs for this client."},
-		"skip_consent":  schema.BoolAttribute{Optional: true, Computed: true, Description: "Whether the client skips the consent prompt."},
+		"skip_consent":  schema.BoolAttribute{Optional: true, Computed: true, Description: "Whether the client skips the consent prompt. Removing this argument preserves the current setting. Set it to false to restore the prompt."},
 		"disabled":      schema.BoolAttribute{Computed: true, Description: "Whether Neon reports that the client is disabled."},
 	}}
 }

@@ -12,6 +12,7 @@ import (
 
 	fw "github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	neon "github.com/kislerdm/neon-sdk-go"
 	"github.com/stretchr/testify/require"
 )
@@ -27,10 +28,11 @@ type publicClientFixture struct {
 func (f *publicClientFixture) Do(req *http.Request) (*http.Response, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	path := strings.NewReplacer("/other-project/", "/test-project/", "/br-other/", "/br-test/").Replace(req.URL.Path)
 	result := f.client
 	status := 200
 	switch {
-	case req.Method == "POST" && req.URL.Path == publicClientPath:
+	case req.Method == "POST" && path == publicClientPath:
 		var m map[string]any
 		if err := json.NewDecoder(req.Body).Decode(&m); err != nil {
 			return nil, err
@@ -44,12 +46,12 @@ func (f *publicClientFixture) Do(req *http.Request) (*http.Response, error) {
 		f.client = m
 		result = m
 		status = 201
-	case req.Method == "GET" && req.URL.Path == publicClientPath+"/client-1":
+	case req.Method == "GET" && path == publicClientPath+"/client-1":
 		if result == nil {
 			status = 404
 			result = map[string]any{"message": "Client not found"}
 		}
-	case req.Method == "PATCH" && req.URL.Path == publicClientPath+"/client-1":
+	case req.Method == "PATCH" && path == publicClientPath+"/client-1":
 		var p map[string]any
 		if err := json.NewDecoder(req.Body).Decode(&p); err != nil {
 			return nil, err
@@ -58,7 +60,7 @@ func (f *publicClientFixture) Do(req *http.Request) (*http.Response, error) {
 			return nil, fmt.Errorf("unexpected patch: %v", p)
 		}
 		f.client["redirect_uris"] = p["redirect_uris"]
-	case req.Method == "DELETE" && req.URL.Path == publicClientPath+"/client-1":
+	case req.Method == "DELETE" && path == publicClientPath+"/client-1":
 		f.deletes++
 		f.client = nil
 		status = 204
@@ -92,9 +94,27 @@ func TestPublicOAuthClientLifecycle(t *testing.T) {
 		{Config: publicClientConfig(remaining), Check: resource.ComposeAggregateTestCheckFunc(resource.TestCheckResourceAttr(address, "redirect_uris.#", "1"), resource.TestCheckResourceAttr(address, "redirect_uris.0", "https://example.com/two"), resource.TestCheckResourceAttr(address, "client_id", "client-1"))},
 		{ResourceName: address, ImportState: true, ImportStateVerify: true, ImportStateId: "test-project/br-test/client-1"},
 		{Config: publicClientConfig(remaining), PlanOnly: true},
+		{Config: strings.Replace(publicClientConfig(remaining), "test-project", "other-project", 1), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionReplace)}}},
+		{Config: strings.NewReplacer("test-project", "other-project", "br-test", "br-other").Replace(publicClientConfig(remaining)), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionReplace)}}},
 	}})
-	require.Equal(t, 1, f.deletes)
+	require.Equal(t, 3, f.deletes)
 }
+func TestPublicOAuthClientImportErrors(t *testing.T) {
+	for _, tc := range []struct {
+		status  int
+		message string
+	}{{403, "Access denied"}, {404, "Client not found"}} {
+		t.Run(tc.message, func(t *testing.T) {
+			sdk := newBranchDataSourceTestClient(t, publicClientPath+"/missing", tc.status, fmt.Sprintf(`{"message":%q}`, tc.message))
+			r := publicOAuthClient{sdk: sdk}
+			var resp fw.ImportStateResponse
+			r.ImportState(context.Background(), fw.ImportStateRequest{ID: "test-project/br-test/missing"}, &resp)
+			require.Len(t, resp.Diagnostics.Errors(), 1)
+			require.Contains(t, resp.Diagnostics.Errors()[0].Detail(), tc.message)
+		})
+	}
+}
+
 func TestPublicOAuthClientRejectsConfidentialImport(t *testing.T) {
 	sdk := newBranchDataSourceTestClient(t, publicClientPath+"/confidential", 200, `{"client_id":"confidential","type":"confidential"}`)
 	r := publicOAuthClient{sdk: sdk}

@@ -40,7 +40,7 @@ resource "neon_auth_public_oauth_client" "browser" {
 
 ### Optional
 
-- `skip_consent` (Boolean) Whether the client skips the consent prompt.
+- `skip_consent` (Boolean) Whether the client skips the consent prompt. Removing this argument preserves the current setting. Set it to false to restore the prompt.
 
 ### Read-Only
 

@@ -1,0 +1,32 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{.ProviderName}}"
+description: |-
+  {{ .Description }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description }}
+
+## Example Usage
+
+{{ tffile "examples/resources/neon_branch_masking_rules/resource.tf" }}
+
+The Beta API describes these operations for anonymized branches. Use one resource and one Terraform state per branch. An empty rule set has no ownership marker, so separate states cannot detect each other. Changing either scope ID preserves the old branch's rules. Neon replaces the entire rule set on update.
+The initial check for existing rules and the update are separate API calls. Avoid concurrent changes in the console or another state.
+Terraform redacts the rule contents in plans but stores them in state. Secure state and saved plans accordingly.
+
+To stop managing rules, remove the resource. To clear the rules on Neon, apply `rules = []` **before** removing the resource.
+Managing these rules does not create an anonymized branch or run anonymization.
+
+{{ .SchemaMarkdown }}
+
+## Import
+
+If the branch already has rules, import them before applying:
+
+```shell
+terraform import neon_branch_masking_rules.example PROJECT_ID/BRANCH_ID
+```
+
+Match the configuration to the existing rules before applying. An apply after import replaces rules missing from configuration.

@@ -1,0 +1,27 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{.ProviderName}}"
+description: |-
+  {{ .Description }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description }}
+
+## Example Usage
+
+{{ tffile "examples/resources/neon_anonymized_branch/resource.tf" }}
+
+Treat data on a newly created branch as unmasked. Configure masking rules separately. Do not expose this branch to consumers based on successful creation alone, or manage it with another branch resource.
+
+The anonymized branch API is in Beta. Use only one Terraform resource and state to own a branch. An anonymization status is not a guarantee that data is safe to share.
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Import only an existing anonymized branch. Terraform checks its status before adopting it.
+
+```shell
+terraform import neon_anonymized_branch.example PROJECT_ID/BRANCH_ID
+```

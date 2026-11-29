@@ -123,6 +123,7 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		NewNeonAuthResource,
 		NewNeonAuthTrustedDomainResource,
 		NewNeonAuthOAuthProviderResource,
+		NewAnonymizedBranchResource,
 		NewNeonBranchRealtimeResource,
 	}
 }
@@ -136,6 +137,7 @@ func (p *Provider) DataSources(_ context.Context) []func() datasource.DataSource
 		NewBranchEndpointsDataSource,
 		NewProjectDataSource,
 		NewBranchesDataSource,
+		NewAnonymizedBranchStatusDataSource,
 	}
 }
 

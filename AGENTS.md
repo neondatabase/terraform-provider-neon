@@ -13,6 +13,18 @@ Load the skill that matches the task before starting it:
 | Verify a change against Neon: acceptance tests, a local build, the upgrade from `kislerdm/neon` | [testing-against-neon](.agents/skills/testing-against-neon/SKILL.md) |
 | Prepare and publish a release | [releasing-the-provider](.agents/skills/releasing-the-provider/SKILL.md) |
 
+## Implementation and review handoffs
+
+Link the issue or design discussion that describes the intended behavior.
+If neither exists, describe the behavior in the task brief or PR description.
+
+When requesting a review, identify the base commit and the commit or uncommitted diff to review.
+Point reviewers to any files they need that are outside the diff.
+
+Reviewers should read `CONTRIBUTING.md` and the applicable provider skills, then compare the code and tests with the intended behavior.
+State which checks you ran and whether earlier test results cover the revision under review.
+Call out missing references, unclear behavior, and gaps in test coverage.
+
 ## Rules
 
 - **Existing users first.** Users run this provider against production projects. A change that makes an existing

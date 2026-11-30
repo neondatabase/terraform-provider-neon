@@ -46,7 +46,7 @@ func TestOrganizationDataSource(t *testing.T) {
 			},
 			{
 				Config:      newOrganizationConfig("org-does-not-exist-00000000"),
-				ExpectError: regexp.MustCompile("(Neon resource not found|Neon API key not allowed)"),
+				ExpectError: regexp.MustCompile("Neon resource not found"),
 			},
 		},
 	})

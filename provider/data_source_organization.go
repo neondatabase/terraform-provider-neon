@@ -96,7 +96,6 @@ func (d *neonOrganizationDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
-	data.ID = types.StringValue(org.ID)
 	data.Name = types.StringValue(org.Name)
 	data.Handle = types.StringValue(org.Handle)
 	data.Plan = types.StringValue(org.Plan)

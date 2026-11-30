@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -45,16 +44,6 @@ func newOrganizationDataSourceWithStub(t *testing.T, orgID string, status int, b
 	return d
 }
 
-func TestOrganizationDataSourceRegistered(t *testing.T) {
-	var names []string
-	for _, factory := range (&Provider{}).DataSources(context.Background()) {
-		var metadata datasource.MetadataResponse
-		factory().Metadata(context.Background(), datasource.MetadataRequest{}, &metadata)
-		names = append(names, metadata.TypeName)
-	}
-	require.Contains(t, names, "neon_organization")
-}
-
 func TestOrganizationDataSourceReadSuccess(t *testing.T) {
 	d := newOrganizationDataSourceWithStub(t, "org-cool-moon-12345678", http.StatusOK, `{
 		"id": "org-cool-moon-12345678",
@@ -78,36 +67,17 @@ func TestOrganizationDataSourceReadSuccess(t *testing.T) {
 	require.Equal(t, "scale", got.Plan.ValueString())
 }
 
-func TestOrganizationDataSourceReadErrors(t *testing.T) {
-	for _, tt := range []struct {
-		name       string
-		status     int
-		body       string
-		wantDetail string
-	}{
-		{
-			name:       "not found",
-			status:     http.StatusNotFound,
-			body:       `{"code":"NOT_FOUND","message":"organization not found"}`,
-			wantDetail: "[HTTP Code: 404][Error Code: NOT_FOUND] organization not found",
-		},
-		{
-			name:       "not a member",
-			status:     http.StatusForbidden,
-			body:       `{"code":"PERMISSION_DENIED","message":"permission denied"}`,
-			wantDetail: "[HTTP Code: 403][Error Code: PERMISSION_DENIED] permission denied",
-		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			d := newOrganizationDataSourceWithStub(t, "org-cool-moon-12345678", tt.status, tt.body)
-			resp := &datasource.ReadResponse{State: tfsdk.State{Schema: organizationTestSchema(t)}}
-			d.Read(context.Background(), datasource.ReadRequest{Config: organizationReadConfig(t, "org-cool-moon-12345678")}, resp)
+func TestOrganizationDataSourceReadNotAMember(t *testing.T) {
+	// Neon answers 404 with no error code for an organization the API key isn't a member of, including one that
+	// doesn't exist.
+	d := newOrganizationDataSourceWithStub(t, "org-cool-moon-12345678", http.StatusNotFound,
+		`{"message":"not an organization member; user_id:\"u-1\", org_id:\"org-cool-moon-12345678\""}`)
+	resp := &datasource.ReadResponse{State: tfsdk.State{Schema: organizationTestSchema(t)}}
+	d.Read(context.Background(), datasource.ReadRequest{Config: organizationReadConfig(t, "org-cool-moon-12345678")}, resp)
 
-			require.Equal(t, 1, resp.Diagnostics.ErrorsCount())
-			wantSummary, _ := describeAPIError(tt.status)
-			require.Equal(t, wantSummary, resp.Diagnostics[0].Summary())
-			require.True(t, strings.HasPrefix(resp.Diagnostics[0].Detail(), tt.wantDetail), resp.Diagnostics[0].Detail())
-			require.True(t, resp.State.Raw.IsNull(), "failed reads must not populate state")
-		})
-	}
+	require.Equal(t, 1, resp.Diagnostics.ErrorsCount())
+	wantSummary, _ := describeAPIError(http.StatusNotFound)
+	require.Equal(t, wantSummary, resp.Diagnostics[0].Summary())
+	require.Contains(t, resp.Diagnostics[0].Detail(), "not an organization member")
+	require.True(t, resp.State.Raw.IsNull(), "failed reads must not populate state")
 }

@@ -281,7 +281,13 @@ func (r *neonAuthOAuthClientResource) Delete(ctx context.Context, req resource.D
 	err := projectReadiness.Do(ctx, func(context.Context) error {
 		return r.client.DeleteNeonAuthOAuthClient(projectID, branchID, state.ClientID.ValueString())
 	}, nil)
-	if hasNeonErrorCode(err, "OAUTH_CLIENT_NOT_FOUND") || isNotFoundError(err) {
+	switch {
+	case hasNeonErrorCode(err, "OAUTH_CLIENT_NOT_FOUND") || isNotFoundError(err):
+		return
+	case hasNeonErrorCode(err, "OAUTH_PROVIDER_NOT_ENABLED"):
+		resp.Diagnostics.AddError("OAuth server disabled", err.Error()+"\n\nNeon keeps OAuth clients while the OAuth "+
+			"server is off but can't delete them. Apply with neon_auth_oauth_server in the configuration to turn the "+
+			"server on, then remove the client.")
 		return
 	}
 	resp.Diagnostics.Append(newDiagnostics(err)...)
@@ -318,7 +324,8 @@ func (r *neonAuthOAuthClientResource) ImportState(ctx context.Context, req resou
 
 // read refreshes m from Neon and reports whether the client still exists. client_secret keeps its prior value.
 // While the OAuth server is off, Neon answers every client request with OAUTH_PROVIDER_NOT_ENABLED but keeps the
-// clients, so m keeps its prior values and the server can be enabled again without a targeted apply.
+// clients, so m keeps its prior values and the server can be enabled again without a targeted apply. Import builds m
+// without an ID, so an import while the server is off still fails.
 func (r *neonAuthOAuthClientResource) read(ctx context.Context, m *neonAuthOAuthClientResourceModel) (bool, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	var client neon.NeonAuthOAuthClient

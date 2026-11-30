@@ -123,6 +123,8 @@ func (p *Provider) Resources(_ context.Context) []func() resource.Resource {
 		NewNeonAuthResource,
 		NewNeonAuthTrustedDomainResource,
 		NewNeonAuthOAuthProviderResource,
+		NewNeonAuthOAuthServerResource,
+		NewNeonAuthOAuthClientResource,
 		NewNeonBranchRealtimeResource,
 	}
 }

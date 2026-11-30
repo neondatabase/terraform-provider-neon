@@ -90,7 +90,7 @@ resource "neon_auth_oauth_client" "backend" {
   skip_consent  = true
   disabled      = true`, `["https://api.example.com", "https://reports.example.com"]`)
 
-	var projectID, branchID string
+	var projectID, branchID, browserClientID string
 	ids := func(state *terraform.State) {
 		p := state.RootModule().Resources["neon_project.this"].Primary
 		projectID, branchID = p.ID, p.Attributes["branch.id"]
@@ -147,6 +147,7 @@ resource "neon_auth_oauth_client" "backend" {
 						if err != nil {
 							return err
 						}
+						browserClientID = browser.ClientID
 						if !browser.Disabled || !browser.SkipConsent || len(browser.RedirectURIs) != 2 {
 							return fmt.Errorf("Neon has a different browser client: %+v", browser)
 						}
@@ -186,6 +187,54 @@ resource "neon_auth_oauth_client" "backend" {
 				ImportStateVerifyIgnore: []string{"client_secret"},
 			},
 			{
+				// Neon keeps the clients while the server is off, so the next apply only enables the server again.
+				PreConfig: func() {
+					disabled := false
+					if _, err := client.UpdateNeonAuthOAuthProviderPlugin(projectID, branchID,
+						neon.NeonAuthOAuthProviderConfigUpdate{Enabled: &disabled}); err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config: updated,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("neon_auth_oauth_server.this", plancheck.ResourceActionCreate),
+						plancheck.ExpectResourceAction("neon_auth_oauth_client.browser", plancheck.ResourceActionNoop),
+						plancheck.ExpectResourceAction("neon_auth_oauth_client.backend", plancheck.ResourceActionNoop),
+					},
+				},
+				Check: func(state *terraform.State) error {
+					cfg, err := client.GetNeonAuthOAuthProviderPlugin(projectID, branchID)
+					if err != nil {
+						return err
+					}
+					if !cfg.Enabled {
+						return errors.New("the OAuth server is still disabled")
+					}
+					_, err = client.GetNeonAuthOAuthClient(projectID, branchID, clientID(state, "browser"))
+					return err
+				},
+			},
+			{
+				PreConfig: func() {
+					if err := client.DeleteNeonAuthOAuthClient(projectID, branchID, browserClientID); err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config: updated,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("neon_auth_oauth_client.browser", plancheck.ResourceActionCreate),
+					},
+				},
+				Check: func(state *terraform.State) error {
+					if clientID(state, "browser") == browserClientID {
+						return errors.New("the deleted client was not recreated")
+					}
+					return nil
+				},
+			},
+			{
 				Config: replaced,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -195,7 +244,6 @@ resource "neon_auth_oauth_client" "backend" {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("neon_auth_oauth_client.browser", "type", "confidential"),
 					resource.TestCheckResourceAttrSet("neon_auth_oauth_client.browser", "client_secret"),
-					// A client created disabled is disabled right after creation.
 					resource.TestCheckResourceAttr("neon_auth_oauth_client.browser", "disabled", "true"),
 				),
 			},

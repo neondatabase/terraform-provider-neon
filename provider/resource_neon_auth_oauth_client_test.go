@@ -10,26 +10,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNeonAuthOAuthServerAndClientRegistered(t *testing.T) {
-	var names []string
-	for _, factory := range (&Provider{}).Resources(context.Background()) {
-		var metadata resource.MetadataResponse
-		factory().Metadata(context.Background(), resource.MetadataRequest{}, &metadata)
-		names = append(names, metadata.TypeName)
-	}
-	require.Contains(t, names, "neon_auth_oauth_server")
-	require.Contains(t, names, "neon_auth_oauth_client")
-}
+func TestHasNeonErrorCode(t *testing.T) {
+	// Neon's responses, as seen live: the code is only in the message.
+	notFound := neon.Error{Details: []neon.ErrorDetails{{
+		Message: `OAuth client not found; reason:"OAuth client not found", code:"OAUTH_CLIENT_NOT_FOUND"`}}}
+	serverDisabled := neon.Error{HTTPCode: 412, Details: []neon.ErrorDetails{{
+		Message: `The OAuth provider plugin is not enabled for this project; reason:"The OAuth provider plugin is not ` +
+			`enabled for this project", code:"OAUTH_PROVIDER_NOT_ENABLED"`}}}
 
-func TestIsOAuthClientNotFound(t *testing.T) {
-	notFound := neon.Error{HTTPCode: 404, Details: []neon.ErrorDetails{{Code: "OAUTH_CLIENT_NOT_FOUND", Message: "OAuth client not found"}}}
-	serverDisabled := neon.Error{HTTPCode: 400, Details: []neon.ErrorDetails{{Code: "OAUTH_PROVIDER_NOT_ENABLED",
-		Message: "The OAuth provider plugin is not enabled for this project"}}}
-
-	require.True(t, isOAuthClientNotFound(notFound))
-	require.True(t, isOAuthClientNotFound(fmt.Errorf("get client: %w", notFound)))
-	require.False(t, isOAuthClientNotFound(serverDisabled), "a disabled OAuth server doesn't mean the client is gone")
-	require.False(t, isOAuthClientNotFound(nil))
+	require.True(t, hasNeonErrorCode(fmt.Errorf("get client: %w", notFound), "OAUTH_CLIENT_NOT_FOUND"))
+	require.False(t, hasNeonErrorCode(serverDisabled, "OAUTH_CLIENT_NOT_FOUND"), "a disabled OAuth server doesn't mean the client is gone")
+	require.True(t, hasNeonErrorCode(serverDisabled, "OAUTH_PROVIDER_NOT_ENABLED"))
+	require.False(t, hasNeonErrorCode(nil, "OAUTH_CLIENT_NOT_FOUND"))
 }
 
 func TestNeonAuthOAuthImportIDs(t *testing.T) {

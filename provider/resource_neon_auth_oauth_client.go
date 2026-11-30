@@ -176,7 +176,8 @@ func (r *neonAuthOAuthClientResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
-	// The client exists from here on; state records it, with its one-time secret, before the call that can fail.
+	// The client exists from here on, so state records it before the call that can fail. If that call fails, Terraform
+	// taints the client and the next apply replaces it, with a new client_id and secret.
 	disabled := knownBool(plan.Disabled)
 	plan.ClientSecret = types.StringPointerValue(created.ClientSecret)
 	setOAuthClientModel(&plan, created.NeonAuthOAuthClient)
@@ -216,6 +217,9 @@ func (r *neonAuthOAuthClientResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 	if !found {
+		resp.Diagnostics.AddWarning("OAuth client not found",
+			fmt.Sprintf("Neon Auth on branch %s of project %s no longer has OAuth client %s; removing it from the state.",
+				state.BranchID.ValueString(), state.ProjectID.ValueString(), state.ClientID.ValueString()))
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -257,7 +261,6 @@ func (r *neonAuthOAuthClientResource) Update(ctx context.Context, req resource.U
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	plan.ClientSecret = state.ClientSecret
 	setOAuthClientModel(&plan, updated)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -278,7 +281,7 @@ func (r *neonAuthOAuthClientResource) Delete(ctx context.Context, req resource.D
 	err := projectReadiness.Do(ctx, func(context.Context) error {
 		return r.client.DeleteNeonAuthOAuthClient(projectID, branchID, state.ClientID.ValueString())
 	}, nil)
-	if isOAuthClientNotFound(err) {
+	if hasNeonErrorCode(err, "OAUTH_CLIENT_NOT_FOUND") || isNotFoundError(err) {
 		return
 	}
 	resp.Diagnostics.Append(newDiagnostics(err)...)
@@ -314,7 +317,10 @@ func (r *neonAuthOAuthClientResource) ImportState(ctx context.Context, req resou
 }
 
 // read refreshes m from Neon and reports whether the client still exists. client_secret keeps its prior value.
+// While the OAuth server is off, Neon answers every client request with OAUTH_PROVIDER_NOT_ENABLED but keeps the
+// clients, so m keeps its prior values and the server can be enabled again without a targeted apply.
 func (r *neonAuthOAuthClientResource) read(ctx context.Context, m *neonAuthOAuthClientResourceModel) (bool, diag.Diagnostics) {
+	var diags diag.Diagnostics
 	var client neon.NeonAuthOAuthClient
 	err := projectReadiness.Do(ctx, func(context.Context) error {
 		var err error
@@ -322,14 +328,21 @@ func (r *neonAuthOAuthClientResource) read(ctx context.Context, m *neonAuthOAuth
 			m.ClientID.ValueString())
 		return err
 	}, nil)
-	if isOAuthClientNotFound(err) {
-		return false, nil
+	switch {
+	case hasNeonErrorCode(err, "OAUTH_PROVIDER_NOT_ENABLED") && !m.ID.IsNull():
+		diags.AddWarning("OAuth server disabled",
+			fmt.Sprintf("Neon can't read OAuth client %s while the OAuth server on branch %s of project %s is off; "+
+				"keeping its last known state. Enable the server with neon_auth_oauth_server to manage the client.",
+				m.ClientID.ValueString(), m.BranchID.ValueString(), m.ProjectID.ValueString()))
+		return true, diags
+	case hasNeonErrorCode(err, "OAUTH_CLIENT_NOT_FOUND") || isNotFoundError(err):
+		return false, diags
 	}
-	if diags := newDiagnostics(err); diags.HasError() {
+	if diags.Append(newDiagnostics(err)...); diags.HasError() {
 		return false, diags
 	}
 	setOAuthClientModel(m, client)
-	return true, nil
+	return true, diags
 }
 
 func setOAuthClientModel(m *neonAuthOAuthClientResourceModel, c neon.NeonAuthOAuthClient) {
@@ -358,11 +371,11 @@ func oauthClientLists(ctx context.Context, m neonAuthOAuthClientResourceModel) (
 	return redirectURIs, resources, diags
 }
 
-// isOAuthClientNotFound reports whether Neon says the client doesn't exist. A disabled OAuth server answers every
-// client request with OAUTH_PROVIDER_NOT_ENABLED instead, which is not a missing client.
-func isOAuthClientNotFound(err error) bool {
+// hasNeonErrorCode reports whether Neon answered with code. Neon Auth's OAuth server routes leave the error code
+// empty and put it in the message as code:"<code>".
+func hasNeonErrorCode(err error, code string) bool {
 	var apiErr neon.Error
 	return errors.As(err, &apiErr) && slices.ContainsFunc(apiErr.Details, func(d neon.ErrorDetails) bool {
-		return d.Code == "OAUTH_CLIENT_NOT_FOUND"
+		return d.Code == code || strings.Contains(d.Message, `code:"`+code+`"`)
 	})
 }

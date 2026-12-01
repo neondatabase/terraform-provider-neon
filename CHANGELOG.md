@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.19.0-beta.5] - 2026-11-30
+
+### Added
+
+- Added the data source `neon_organization` to read an organization's name, handle, and billing plan by ID.
+- Added the resource `neon_auth_oauth_server` to turn Neon Auth on a branch into an OAuth 2.1 authorization server for your own apps, with its sign-in and consent pages and protected resources.
+- Added the resource `neon_auth_oauth_client` to register public and confidential OAuth clients with that server. A confidential client's secret is available as the sensitive `client_secret` after creation.
+
 ## [v0.19.0-beta.4] - 2026-11-18
 
 ### Added

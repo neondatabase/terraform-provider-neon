@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -72,6 +74,43 @@ func TestTriggerConfigPlan(t *testing.T) {
 			},
 		})
 	})
+}
+
+func TestTriggerTypePlan(t *testing.T) {
+	const address = "neon_trigger.this"
+	const invalidTypeAtAttribute = `(?s)Invalid trigger type.*?\n\s*\d+:\s*type\s*=`
+	t.Setenv("NEON_API_KEY", "unused")
+	for _, tc := range []struct{ name, expression, diagnostic string }{
+		{"quoted schedule", `"\"schedule\""`, invalidTypeAtAttribute},
+		{"quoted storage", `"\"storage_object_created\""`, invalidTypeAtAttribute},
+		{"storage without bucket", `"storage_object_created"`, "`bucket_name` is required"},
+		{"unknown until apply", `terraform_data.kind.output`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			step := resource.TestStep{Config: triggerTypePlanConfig(tc.expression), PlanOnly: true}
+			if tc.diagnostic == "" {
+				step.ExpectNonEmptyPlan = true
+				step.ConfigPlanChecks.PostApplyPreRefresh = []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(address, plancheck.ResourceActionCreate),
+					plancheck.ExpectUnknownValue(address, tfjsonpath.New("type")),
+				}
+			} else {
+				step.ExpectError = regexp.MustCompile(tc.diagnostic)
+			}
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: newProviderFactories(), Steps: []resource.TestStep{step}})
+		})
+	}
+}
+
+func triggerTypePlanConfig(expression string) string {
+	return fmt.Sprintf(`resource "terraform_data" "kind" { input = "schedule" }
+resource "neon_trigger" "this" {
+  project_id    = "project-id"
+  branch_id     = "br-id"
+  name          = "probe"
+  function_slug = "handler"
+  type          = %s
+}`, expression)
 }
 
 func TestAccNeonTrigger(t *testing.T) {

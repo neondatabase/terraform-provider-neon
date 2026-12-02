@@ -610,10 +610,8 @@ func (triggerTypeValidator) ValidateString(_ context.Context, req validator.Stri
 		return
 	}
 	s := req.ConfigValue.ValueString()
-	if _, err := neon.NewScheduleTriggerType(s); err == nil {
-		return
-	}
-	if _, err := neon.NewStorageObjectCreatedTriggerType(s); err == nil {
+	switch s {
+	case neon.ScheduleTriggerTypeSchedule.String(), neon.StorageObjectCreatedTriggerTypeStorageObjectCreated.String():
 		return
 	}
 	resp.Diagnostics.AddAttributeError(

@@ -73,11 +73,12 @@ func (r *neonAuthOAuthProviderResource) Schema(_ context.Context, _ resource.Sch
 			},
 			"provider_id": schema.StringAttribute{
 				Required: true,
-				Description: "OAuth provider: `google`, `github`, `microsoft`, `vercel`, or `apple`. Neon enables `google` " +
-					"with shared development keys when Neon Auth is enabled; this resource replaces them with yours.",
+				Description: "OAuth provider: `google`, `github`, `microsoft`, `vercel`, `apple`, or `discord`. Neon enables `google` " +
+					"with shared development keys when Neon Auth is enabled; this resource replaces them with yours. " +
+					"Changing `provider_id` replaces this resource.",
 				PlanModifiers: requiresReplace,
 				Validators: []validator.String{
-					stringvalidator.OneOf("google", "github", "microsoft", "vercel", "apple"),
+					stringvalidator.OneOf("google", "github", "microsoft", "vercel", "apple", "discord"),
 				},
 			},
 			"client_id": schema.StringAttribute{

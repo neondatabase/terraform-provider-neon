@@ -12,7 +12,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	neon "github.com/kislerdm/neon-sdk-go"
 	"github.com/stretchr/testify/assert"
 )
@@ -442,6 +445,50 @@ resource "neon_function" "this" {
 			}},
 		})
 	})
+}
+
+func TestFunctionRuntimePlan(t *testing.T) {
+	const address = "neon_function.this"
+	for _, tc := range []struct {
+		name, expression string
+		invalid, unknown bool
+	}{
+		{"canonical", `"nodejs24"`, false, false},
+		{"quoted", `"\"nodejs24\""`, true, false},
+		{"leading quote", `"\"nodejs24"`, true, false},
+		{"trailing quote", `"nodejs24\""`, true, false},
+		{"unsupported", `"unsupported"`, true, false},
+		{"unknown until apply", `terraform_data.runtime.output`, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			step := resource.TestStep{Config: functionRuntimePlanConfig(tc.expression), PlanOnly: true}
+			if tc.invalid {
+				step.ExpectError = regexp.MustCompile(`(?s)Invalid function runtime.*?\n\s*\d+:\s*runtime\s*=`)
+			} else {
+				step.ExpectNonEmptyPlan = true
+				checks := []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionCreate)}
+				if tc.unknown {
+					checks = append(checks, plancheck.ExpectUnknownValue(address, tfjsonpath.New("runtime")))
+				} else {
+					checks = append(checks, plancheck.ExpectKnownValue(address, tfjsonpath.New("runtime"), knownvalue.StringExact("nodejs24")))
+				}
+				step.ConfigPlanChecks.PostApplyPreRefresh = checks
+			}
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: newProviderFactories(), Steps: []resource.TestStep{step}})
+		})
+	}
+}
+
+func functionRuntimePlanConfig(expression string) string {
+	return fmt.Sprintf(`provider "neon" { api_key = "unused" }
+resource "terraform_data" "runtime" { input = "nodejs24" }
+resource "neon_function" "this" {
+  project_id    = "project-id"
+  branch_id     = "br-id"
+  slug          = "handler"
+  runtime       = %s
+  zip_file_path = "testdata/function/function.zip"
+}`, expression)
 }
 
 func TestFunctionSlugValidation(t *testing.T) {

@@ -164,12 +164,19 @@ func (functionRuntimeValidator) ValidateString(_ context.Context, req validator.
 	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
 		return
 	}
-	if _, err := neon.NewFunctionDeployRequestRuntime(req.ConfigValue.ValueString()); err != nil {
+	value := req.ConfigValue.ValueString()
+	runtime, err := neon.NewFunctionDeployRequestRuntime(value)
+	if err != nil {
 		resp.Diagnostics.AddAttributeError(
 			req.Path,
 			"Invalid function runtime",
 			err.Error(),
 		)
+		return
+	}
+	if value != runtime.String() {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid function runtime",
+			fmt.Sprintf("Use %q without literal quote characters in the value.", runtime.String()))
 	}
 }
 

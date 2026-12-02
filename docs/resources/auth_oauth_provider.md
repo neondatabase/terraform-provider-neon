@@ -70,7 +70,7 @@ variable "apple_team_id" {
 - `client_id` (String) Client ID of your OAuth app.
 - `client_secret` (String, Sensitive) Client secret of your OAuth app; for `apple`, the contents of the `.p8` private key. Neon only returns it masked, so a change made outside Terraform is not detected.
 - `project_id` (String) Project ID.
-- `provider_id` (String) OAuth provider: `google`, `github`, `microsoft`, `vercel`, or `apple`. Neon enables `google` with shared development keys when Neon Auth is enabled; this resource replaces them with yours.
+- `provider_id` (String) OAuth provider: `google`, `github`, `microsoft`, `vercel`, `apple`, or `discord`. Neon enables `google` with shared development keys when Neon Auth is enabled; this resource replaces them with yours. Changing `provider_id` replaces this resource.
 
 ### Optional
 

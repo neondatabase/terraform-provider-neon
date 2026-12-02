@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	neon "github.com/kislerdm/neon-sdk-go"
 )
 
@@ -778,6 +779,46 @@ resource "neon_auth_oauth_provider" "microsoft" {
 			},
 		})
 	})
+}
+
+func TestNeonAuthOAuthProviderIDPlans(t *testing.T) {
+	const address = "neon_auth_oauth_provider.this"
+	for _, tc := range []struct {
+		name, expression string
+		unknown          bool
+	}{
+		{"discord", `"discord"`, false},
+		{"github", `"github"`, false},
+		{"unknown until apply", `terraform_data.id.output`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checks := []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionCreate)}
+			if tc.unknown {
+				checks = append(checks, plancheck.ExpectUnknownValue(address, tfjsonpath.New("provider_id")))
+			}
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: newProviderFactories(),
+				Steps: []resource.TestStep{{
+					ConfigPlanChecks:   resource.ConfigPlanChecks{PostApplyPreRefresh: checks},
+					Config:             oauthProviderIDPlanConfig(tc.expression),
+					PlanOnly:           true,
+					ExpectNonEmptyPlan: true,
+				}},
+			})
+		})
+	}
+}
+
+func oauthProviderIDPlanConfig(expression string) string {
+	return fmt.Sprintf(`provider "neon" { api_key = "unused" }
+resource "terraform_data" "id" { input = "discord" }
+resource "neon_auth_oauth_provider" "this" {
+  project_id    = "project-id"
+  branch_id     = "br-id"
+  client_id     = "id"
+  client_secret = "secret"
+  provider_id   = %s
+}`, expression)
 }
 
 func TestNeonAuthOAuthProviderValidation(t *testing.T) {

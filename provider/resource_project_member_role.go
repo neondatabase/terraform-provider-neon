@@ -88,8 +88,15 @@ func (projectMemberRoleValidator) ValidateString(_ context.Context, req validato
 		return
 	}
 
-	if _, err := neon.NewProjectRole(req.ConfigValue.ValueString()); err != nil {
+	value := req.ConfigValue.ValueString()
+	role, err := neon.NewProjectRole(value)
+	if err != nil {
 		resp.Diagnostics.AddAttributeError(req.Path, "Invalid project member role", err.Error())
+		return
+	}
+	if role.String() != value {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid project member role",
+			fmt.Sprintf("Use %q without literal quote characters.", role.String()))
 	}
 }
 

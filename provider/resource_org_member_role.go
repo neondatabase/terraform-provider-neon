@@ -87,8 +87,15 @@ func (orgMemberRoleValidator) ValidateString(_ context.Context, req validator.St
 		return
 	}
 
-	if _, err := neon.NewMemberRole(req.ConfigValue.ValueString()); err != nil {
+	value := req.ConfigValue.ValueString()
+	role, err := neon.NewMemberRole(value)
+	if err != nil {
 		resp.Diagnostics.AddAttributeError(req.Path, "Invalid organization member role", err.Error())
+		return
+	}
+	if role.String() != value {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid organization member role",
+			fmt.Sprintf("Use %q without literal quote characters.", role.String()))
 	}
 }
 

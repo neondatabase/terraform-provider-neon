@@ -138,6 +138,12 @@ func (r *neonTriggerResource) ValidateConfig(ctx context.Context, req resource.V
 	scheduleSet := !config.Cron.IsNull() && !config.Cron.IsUnknown()
 	storageSet := !config.BucketName.IsNull() && !config.BucketName.IsUnknown()
 
+	if config.Type.IsUnknown() && scheduleSet && storageSet {
+		resp.Diagnostics.AddAttributeError(path.Root("bucket_name"), "Conflicting trigger settings",
+			"Set cron for a schedule trigger or bucket_name for a storage_object_created trigger. No trigger type accepts both.")
+		return
+	}
+
 	switch config.Type.ValueString() {
 	case "schedule":
 		if config.Cron.IsNull() {

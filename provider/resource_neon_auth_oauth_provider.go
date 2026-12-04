@@ -123,7 +123,14 @@ func (r *neonAuthOAuthProviderResource) ValidateConfig(ctx context.Context, req 
 	resp *resource.ValidateConfigResponse) {
 	var config neonAuthOAuthProviderResourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
-	if resp.Diagnostics.HasError() || config.ProviderID.IsUnknown() {
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if config.ProviderID.IsUnknown() {
+		if known(config.MicrosoftTenantID) && (known(config.AppleKeyID) || known(config.AppleTeamID)) {
+			resp.Diagnostics.AddAttributeError(path.Root("microsoft_tenant_id"), "Conflicting OAuth provider settings",
+				"Remove microsoft_tenant_id or the Apple-only fields. No OAuth provider accepts both.")
+		}
 		return
 	}
 	provider := config.ProviderID.ValueString()

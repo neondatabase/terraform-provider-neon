@@ -105,13 +105,15 @@ func (bucketAccessLevelValidator) ValidateString(_ context.Context, req validato
 	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
 		return
 	}
-	_, err := neon.NewBucketAccessLevel(req.ConfigValue.ValueString())
+	value := req.ConfigValue.ValueString()
+	accessLevel, err := neon.NewBucketAccessLevel(value)
 	if err != nil {
-		resp.Diagnostics.AddAttributeError(
-			req.Path,
-			"Invalid bucket access level",
-			err.Error(),
-		)
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid bucket access level", err.Error())
+		return
+	}
+	if accessLevel.String() != value {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid bucket access level",
+			"Use the access level without literal quote characters.")
 	}
 }
 

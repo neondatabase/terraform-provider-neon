@@ -366,8 +366,15 @@ func (v validatorEndpointType) ValidateString(ctx context.Context, req validator
 		return
 	}
 
-	if _, err := neon.NewEndpointType(req.ConfigValue.ValueString()); err != nil {
-		resp.Diagnostics.AddError(`Invalid endpoint "type"`, err.Error())
+	value := req.ConfigValue.ValueString()
+	endpointType, err := neon.NewEndpointType(value)
+	if err != nil {
+		resp.Diagnostics.AddAttributeError(req.Path, `Invalid endpoint "type"`, err.Error())
+		return
+	}
+	if endpointType.String() != value {
+		resp.Diagnostics.AddAttributeError(req.Path, `Invalid endpoint "type"`,
+			"Use the endpoint type without literal quote characters.")
 	}
 }
 

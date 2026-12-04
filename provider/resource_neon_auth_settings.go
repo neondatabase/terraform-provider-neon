@@ -674,15 +674,24 @@ func validateEmailProvider(ctx context.Context, object types.Object) (diags diag
 			"Set type to `shared` for Neon's email server or `standard` for your SMTP server.")
 		return diags
 	}
-	if m.Type.IsUnknown() {
-		return diags
-	}
 	fields := []struct {
 		name  string
 		value knownValue
 	}{
 		{"host", m.Host}, {"port", m.Port}, {"username", m.Username}, {"password", m.Password},
 		{"sender_email", m.SenderEmail}, {"sender_name", m.SenderName},
+	}
+	if m.Type.IsUnknown() {
+		var hasSMTP, missingSMTP bool
+		for _, field := range fields {
+			hasSMTP = hasSMTP || known(field.value)
+			missingSMTP = missingSMTP || field.value.IsNull()
+		}
+		if hasSMTP && missingSMTP {
+			diags.AddAttributeError(root.AtName("type"), "Conflicting SMTP settings",
+				"Supply all SMTP settings for `standard`, or remove all SMTP settings for `shared`.")
+		}
+		return diags
 	}
 	for _, field := range fields {
 		switch {

@@ -189,7 +189,7 @@ which are reset at the end of each billing period (the first day of the month).
 Logical size is also an exception in this case, as it represents the total size
 of data stored in a branch, so it is not reset.
 
-The zero value per attributed means 'unlimited'. (see [below for nested schema](#nestedatt--quota))
+Each quota limit must be zero or positive. Zero means unlimited. (see [below for nested schema](#nestedatt--quota))
 - `region_id` (String) Deployment region: https://neon.com/docs/introduction/regions
 - `store_password` (Boolean) Whether or not passwords are stored for roles in the Neon project.
 Storing passwords facilitates access to Neon features that require authorization.

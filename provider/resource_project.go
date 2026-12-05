@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -774,7 +775,7 @@ func (r neonProjectResource) Schema(ctx context.Context, _ resource.SchemaReques
 			},
 		},
 		"quota": schema.SingleNestedAttribute{
-			Description: "Per-project consumption quota. If the quota is exceeded, all active computes\nare automatically suspended and it will not be possible to start them with\nan API method call or incoming proxy connections. The only exception is\nlogical_size_bytes, which is applied on per-branch basis, i.e., only the\ncompute on the branch that exceeds the logical_size quota will be suspended.\n\nQuotas are enforced based on per-project consumption metrics with the same names,\nwhich are reset at the end of each billing period (the first day of the month).\nLogical size is also an exception in this case, as it represents the total size\nof data stored in a branch, so it is not reset.\n\nThe zero value per attributed means 'unlimited'.",
+			Description: "Per-project consumption quota. If the quota is exceeded, all active computes\nare automatically suspended and it will not be possible to start them with\nan API method call or incoming proxy connections. The only exception is\nlogical_size_bytes, which is applied on per-branch basis, i.e., only the\ncompute on the branch that exceeds the logical_size quota will be suspended.\n\nQuotas are enforced based on per-project consumption metrics with the same names,\nwhich are reset at the end of each billing period (the first day of the month).\nLogical size is also an exception in this case, as it represents the total size\nof data stored in a branch, so it is not reset.\n\nEach quota limit must be zero or positive. Zero means unlimited.",
 			Optional:    true,
 			Computed:    true,
 			PlanModifiers: []planmodifier.Object{
@@ -785,26 +786,31 @@ func (r neonProjectResource) Schema(ctx context.Context, _ resource.SchemaReques
 					Description: "The total amount of wall-clock time allowed to be spent by the project's compute endpoints.",
 					Optional:    true,
 					Computed:    true,
+					Validators:  []validator.Int64{int64validator.AtLeast(0)},
 				},
 				"compute_time_seconds": schema.Int64Attribute{
 					Description: "The total amount of CPU seconds allowed to be spent by the project's compute endpoints.",
 					Optional:    true,
 					Computed:    true,
+					Validators:  []validator.Int64{int64validator.AtLeast(0)},
 				},
 				"written_data_bytes": schema.Int64Attribute{
 					Description: "Total amount of data written to all of a project's branches.",
 					Optional:    true,
 					Computed:    true,
+					Validators:  []validator.Int64{int64validator.AtLeast(0)},
 				},
 				"data_transfer_bytes": schema.Int64Attribute{
 					Description: "Total amount of data transferred from all of a project's branches using the proxy.",
 					Optional:    true,
 					Computed:    true,
+					Validators:  []validator.Int64{int64validator.AtLeast(0)},
 				},
 				"logical_size_bytes": schema.Int64Attribute{
 					Description: "Limit on the logical size of every project's branch.",
 					Optional:    true,
 					Computed:    true,
+					Validators:  []validator.Int64{int64validator.AtLeast(0)},
 				},
 			},
 		},

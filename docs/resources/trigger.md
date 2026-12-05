@@ -59,7 +59,7 @@ resource "neon_trigger" "storage" {
 
 ### Optional
 
-- `bucket_name` (String) The exact object-storage bucket name to watch. Required when `type` is `storage_object_created`.
+- `bucket_name` (String) The exact object-storage bucket name to watch. Required when `type` is `storage_object_created`. The name must contain 3 to 63 characters.
 - `cron` (String) Numeric five-field cron expression (minute through day-of-week), interpreted in UTC. Required when `type` is `schedule`.
 - `enabled` (Boolean) Whether future occurrences should fire the trigger.
 - `function_path` (String) Path passed to the target Function. Defaults to `/`.

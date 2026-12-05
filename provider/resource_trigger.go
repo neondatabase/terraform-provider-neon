@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -103,7 +104,7 @@ func (r *neonTriggerResource) Schema(_ context.Context, _ resource.SchemaRequest
 			},
 			"bucket_name": schema.StringAttribute{
 				Optional:    true,
-				Description: "The exact object-storage bucket name to watch. Required when `type` is `storage_object_created`.",
+				Description: "The exact object-storage bucket name to watch. Required when `type` is `storage_object_created`. The name must contain 3 to 63 characters.",
 			},
 			"prefix": schema.StringAttribute{
 				Optional:    true,
@@ -161,6 +162,15 @@ func (r *neonTriggerResource) ValidateConfig(ctx context.Context, req resource.V
 				"Missing required attribute",
 				"When type is `storage_object_created`, `bucket_name` is required.",
 			)
+		} else if storageSet {
+			length := utf8.RuneCountInString(config.BucketName.ValueString())
+			if length < 3 || length > 63 {
+				resp.Diagnostics.AddAttributeError(
+					path.Root("bucket_name"),
+					"Invalid bucket name length",
+					"Set bucket_name to 3 to 63 characters for storage triggers.",
+				)
+			}
 		}
 		if scheduleSet {
 			resp.Diagnostics.AddAttributeError(

@@ -178,18 +178,13 @@ Default: 1 day, see https://neon.com/docs/reference/glossary#point-in-time-resto
 - `org_id` (String) Identifier of the organisation to which this project belongs.
 - `pg_version` (Number) Postgres version
 - `primary_compute` (Attributes) Primary read-write compute resource provisioned with the project. (see [below for nested schema](#nestedatt--primary_compute))
-- `quota` (Attributes) Per-project consumption quota. If the quota is exceeded, all active computes
-are automatically suspended and it will not be possible to start them with
-an API method call or incoming proxy connections. The only exception is
-logical_size_bytes, which is applied on per-branch basis, i.e., only the
-compute on the branch that exceeds the logical_size quota will be suspended.
+- `quota` (Attributes) Per-project consumption quotas. Exceeding a quota other than logical_size_bytes suspends the project's active computes and prevents restarting them through API calls or incoming connections.
 
-Quotas are enforced based on per-project consumption metrics with the same names,
-which are reset at the end of each billing period (the first day of the month).
-Logical size is also an exception in this case, as it represents the total size
-of data stored in a branch, so it is not reset.
+The logical_size_bytes quota applies to each branch. If a branch exceeds the limit, its computes can still start and reads still work, but writes that grow the branch fail. Other branches are unaffected.
 
-The zero value per attributed means 'unlimited'. (see [below for nested schema](#nestedatt--quota))
+Project consumption metrics reset at the start of each billing period. Logical size measures the data stored in a branch and does not reset.
+
+Zero means unlimited. (see [below for nested schema](#nestedatt--quota))
 - `region_id` (String) Deployment region: https://neon.com/docs/introduction/regions
 - `store_password` (Boolean) Whether or not passwords are stored for roles in the Neon project.
 Storing passwords facilitates access to Neon features that require authorization.

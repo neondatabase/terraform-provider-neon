@@ -774,7 +774,7 @@ func (r neonProjectResource) Schema(ctx context.Context, _ resource.SchemaReques
 			},
 		},
 		"quota": schema.SingleNestedAttribute{
-			Description: "Per-project consumption quota. If the quota is exceeded, all active computes\nare automatically suspended and it will not be possible to start them with\nan API method call or incoming proxy connections. The only exception is\nlogical_size_bytes, which is applied on per-branch basis, i.e., only the\ncompute on the branch that exceeds the logical_size quota will be suspended.\n\nQuotas are enforced based on per-project consumption metrics with the same names,\nwhich are reset at the end of each billing period (the first day of the month).\nLogical size is also an exception in this case, as it represents the total size\nof data stored in a branch, so it is not reset.\n\nThe zero value per attributed means 'unlimited'.",
+			Description: "Per-project consumption quotas. Exceeding a quota other than logical_size_bytes suspends the project's active computes and prevents restarting them through API calls or incoming connections.\n\nThe logical_size_bytes quota applies to each branch. If a branch exceeds the limit, its computes can still start and reads still work, but writes that grow the branch fail. Other branches are unaffected.\n\nProject consumption metrics reset at the start of each billing period. Logical size measures the data stored in a branch and does not reset.\n\nZero means unlimited.",
 			Optional:    true,
 			Computed:    true,
 			PlanModifiers: []planmodifier.Object{

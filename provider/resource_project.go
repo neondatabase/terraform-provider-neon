@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -557,9 +558,10 @@ func (r neonProjectResource) Schema(ctx context.Context, _ resource.SchemaReques
 			},
 		},
 		"pg_version": schema.Int32Attribute{
-			Description: "Postgres version",
+			Description: "Postgres major version. New projects accept versions 14 to 19, with 19 available only in regions where Neon enables it. Neon selects the default when no version is specified at project creation.",
 			Optional:    true,
 			Computed:    true,
+			Validators:  []validator.Int32{int32validator.Between(14, 19)},
 			PlanModifiers: []planmodifier.Int32{
 				int32planmodifier.UseStateForUnknown(),
 				int32planmodifier.RequiresReplace(),

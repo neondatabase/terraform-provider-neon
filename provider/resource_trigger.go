@@ -107,7 +107,7 @@ func (r *neonTriggerResource) Schema(_ context.Context, _ resource.SchemaRequest
 			},
 			"prefix": schema.StringAttribute{
 				Optional:    true,
-				Description: "Optional object-key prefix matched against uploaded object keys. Max 1024 UTF-8 bytes. Used only when `type` is `storage_object_created`.",
+				Description: "Optional object-key prefix matched against uploaded object keys. Used only when `type` is `storage_object_created`. When set, it must contain 1 to 1024 UTF-8 bytes. Omit it to match all keys in the bucket.",
 			},
 			"trigger_id": schema.StringAttribute{
 				Computed:      true,
@@ -168,6 +168,13 @@ func (r *neonTriggerResource) ValidateConfig(ctx context.Context, req resource.V
 				"Incompatible attribute for type",
 				"When type is `storage_object_created`, `cron` must not be set.",
 			)
+		}
+		if !config.Prefix.IsNull() && !config.Prefix.IsUnknown() {
+			size := len(config.Prefix.ValueString())
+			if size == 0 || size > 1024 {
+				resp.Diagnostics.AddAttributeError(path.Root("prefix"), "Invalid object-key prefix length",
+					"Set prefix to 1 to 1024 UTF-8 bytes or omit it to match all keys.")
+			}
 		}
 	}
 }

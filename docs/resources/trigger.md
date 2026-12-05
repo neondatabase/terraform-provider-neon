@@ -63,7 +63,7 @@ resource "neon_trigger" "storage" {
 - `cron` (String) Numeric five-field cron expression (minute through day-of-week), interpreted in UTC. Required when `type` is `schedule`.
 - `enabled` (Boolean) Whether future occurrences should fire the trigger.
 - `function_path` (String) Path passed to the target Function. Defaults to `/`.
-- `prefix` (String) Optional object-key prefix matched against uploaded object keys. Max 1024 UTF-8 bytes. Used only when `type` is `storage_object_created`.
+- `prefix` (String) Optional object-key prefix matched against uploaded object keys. Used only when `type` is `storage_object_created`. When set, it must contain 1 to 1024 UTF-8 bytes. Omit it to match all keys in the bucket.
 
 ### Read-Only
 

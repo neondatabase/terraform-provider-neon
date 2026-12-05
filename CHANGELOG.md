@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Reject project `pg_version` values outside 14 to 19 before creating a Neon project. Omit `pg_version` to use Neon's default.
+
 ## [v0.19.0-beta.5] - 2026-11-30
 
 ### Added

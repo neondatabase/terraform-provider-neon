@@ -26,6 +26,8 @@ Note that this resource manages five resources:
 - Default role: https://neon.com/docs/reference/glossary#postgres-role
 
 
+Changing `pg_version` replaces the project.
+
 ## Example Usage
 
 ```terraform
@@ -176,7 +178,7 @@ Default: 1 day, see https://neon.com/docs/reference/glossary#point-in-time-resto
 - `maintenance_window` (Attributes) A time period during which Neon may perform maintenance on the project's infrastructure. During this time, the project's compute endpoints may be unavailable and existing connections can be interrupted. (see [below for nested schema](#nestedatt--maintenance_window))
 - `name` (String) Project name.
 - `org_id` (String) Identifier of the organisation to which this project belongs.
-- `pg_version` (Number) Postgres version
+- `pg_version` (Number) Postgres major version. New projects accept versions 14 to 19, with 19 available only in regions where Neon enables it. Neon selects the default when no version is specified at project creation.
 - `primary_compute` (Attributes) Primary read-write compute resource provisioned with the project. (see [below for nested schema](#nestedatt--primary_compute))
 - `quota` (Attributes) Per-project consumption quota. If the quota is exceeded, all active computes
 are automatically suspended and it will not be possible to start them with
